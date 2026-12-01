@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S.A.COLLECTION - Fashion Store & WhatsApp Ordering</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Poppins', sans-serif; background-color: #f8fafc; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- FIREBASE CONFIG & AUTH + FIRESTORE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCY_5O8BFkcKRsQci7o1HoHhtsbLAHJG0c",
+      authDomain: "fir-a-collection-927d2.firebaseapp.com",
+      projectId: "fir-a-collection-927d2",
+      storageBucket: "fir-a-collection-927d2.firebasestorage.app",
+      messagingSenderId: "184778292304",
+      appId: "1:184778292304:web:f65e8cd243811fb9e22555",
+      measurementId: "G-BTQ0RGMKJR"
+    };
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    window.cloudDB = db;
+    window.cloudAuth = auth;
+    window.cloudDocRef = doc(db, "sa_collection_store", "main_data");
+
+    window.saveToCloud = async function(data) {
+      if (window.cloudDB && window.cloudDocRef) {
+        try {
+          await setDoc(window.cloudDocRef, {
+            payload: JSON.stringify(data),
+            updatedAt: Date.now()
+          });
+        } catch (e) {
+          console.error("Cloud sync error:", e);
+          alert("Cloud save error: Firestore Rules check karein.");
+        }
+      }
+    };
+
+    window.firebaseOwnerLogin = async function(email, password) {
+      return await signInWithEmailAndPassword(auth, email, password);
+    };
+
+    window.firebaseOwnerSignup = async function(email, password) {
+      return await createUserWithEmailAndPassword(auth, email, password);
+    };
+
+    window.firebaseOwnerLogout = async function() {
+      return await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      if (typeof window.setOwnerAuthState === "function") {
+        window.setOwnerAuthState(user);
+      }
+    });
+
+    onSnapshot(window.cloudDocRef, (snap) => {
+      if (snap.exists() && snap.data().payload) {
+        try {
+          const parsed = JSON.parse(snap.data().payload);
+          if (typeof window.applyExternalStoreData === "function") {
+            window.applyExternalStoreData(parsed);
+          }
+        } catch (err) {
+          console.error("Data parse error:", err);
+        }
+      }
+      const badge = document.getElementById("syncStatusBadge");
+      if (badge) {
+        badge.textContent = "Cloud Sync Active";
+        badge.className = "text-[10px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold";
+      }
+    }, (error) => {
+      console.warn("Firestore listener error:", error);
+      const badge = document.getElementById("syncStatusBadge");
+      if (badge) {
+        badge.textContent = "Local Fallback";
+        badge.className = "text-[10px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-semibold";
+      }
+    });
+  </script>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 id="headerStoreName" class="text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-rose-600 to-purple-700 bg-clip-text text-transparent">S.A.COLLECTION</h1>
+          <span id="syncStatusBadge" class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">Connecting...</span>
+        </div>
+        <p id="headerTagline" class="text-xs text-slate-500">Trendy Fashion & Ethnic Wear • Direct WhatsApp Order</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openShopQRModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium flex items-center gap-1" title="Dukaan ka QR Code">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+          <span class="hidden sm:inline">Shop QR</span>
+        </button>
+
+        <button id="ownerAuthBtn" onclick="handleOwnerAuthClick()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          <span id="ownerBtnLabel">Owner Login</span>
+        </button>
+
+        <button onclick="openCartModal()" class="relative p-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+          <span id="cartCountBadge" class="absolute -top-1.5 -right-1.5 bg-amber-400 text-slate-900 text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- OWNER TOOLBAR -->
+    <div id="ownerToolbar" class="hidden bg-amber-50 border-t border-amber-200">
+      <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-semibold text-amber-900">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Admin: <span id="loggedOwnerEmail" class="underline"></span></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openProductEditor()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm">
+            + Naya Product Add Karein
+          </button>
+          <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+            Store & WhatsApp Settings
+          </button>
+          <button onclick="logoutOwner()" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SEARCH & CATEGORY FILTER -->
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+    <div class="flex flex-col sm:flex-row gap-3 mb-5">
+      <div class="relative flex-1">
+        <input id="searchInput" oninput="renderProducts()" type="text" placeholder="Kapde search karein (Kurti, Saree, Shirt, Jeans...)" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+    </div>
+
+    <!-- PRODUCT GRID -->
+    <div id="productGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+  </main>
+
+  <!-- FLOATING CART BAR -->
+  <div id="floatingCartBar" class="hidden fixed bottom-4 left-4 right-4 max-w-xl mx-auto z-30 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between">
+    <div>
+      <p class="text-xs text-slate-300"><span id="floatItemCount">0</span> Items Selected</p>
+      <p class="text-base font-bold">Total: ₹<span id="floatTotalPrice">0</span></p>
+    </div>
+    <button onclick="openCartModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold flex items-center gap-1.5">
+      Order Karein
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+    </button>
+  </div>
+
+  <!-- PRODUCT GALLERY / DETAIL MODAL -->
+  <div id="galleryModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="relative bg-slate-100 aspect-[4/3] flex items-center justify-center">
+        <img id="galleryMainImg" src="" alt="Product" class="w-full h-full object-cover" />
+        <button onclick="closeModal('galleryModal')" class="absolute top-3 right-3 bg-white/90 p-2 rounded-full text-slate-800 shadow">✕</button>
+        <button onclick="prevGalleryImg()" class="absolute left-3 bg-white/85 p-2 rounded-full shadow">◀</button>
+        <button onclick="nextGalleryImg()" class="absolute right-3 bg-white/85 p-2 rounded-full shadow">▶</button>
+      </div>
+      <div id="galleryThumbs" class="flex gap-2 p-3 overflow-x-auto bg-slate-50 border-b"></div>
+      <div class="p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span id="galCategory" class="text-[11px] font-semibold uppercase tracking-wider text-rose-600"></span>
+            <h3 id="galTitle" class="text-lg font-bold text-slate-900"></h3>
+          </div>
+          <div id="galRating" class="bg-amber-100 text-amber-800 px-2 py-1 rounded-lg text-xs font-bold"></div>
+        </div>
+        <p id="galDesc" class="text-xs text-slate-600 mt-1.5"></p>
+        <div class="flex items-baseline gap-2 mt-3">
+          <span class="text-xl font-bold text-slate-900">₹<span id="galPrice"></span></span>
+          <span class="text-sm text-slate-400 line-through">₹<span id="galMrp"></span></span>
+          <span id="galDiscount" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded"></span>
+        </div>
+        <div class="mt-4">
+          <label class="text-xs font-semibold text-slate-700 block mb-1.5">Size Chunein:</label>
+          <div id="galSizes" class="flex flex-wrap gap-2"></div>
+        </div>
+        <button id="galAddBtn" class="mt-5 w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">
+          Cart Mein Add Karein
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CART & WHATSAPP CHECKOUT + DYNAMIC UPI QR MODAL -->
+  <div id="cartModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 class="text-lg font-bold text-slate-900">Aapka Order & Checkout</h2>
+        <button onclick="closeModal('cartModal')" class="p-1.5 rounded-lg bg-slate-100 text-slate-600">✕</button>
+      </div>
+
+      <div id="cartItemsList" class="space-y-3 mb-4"></div>
+
+      <div id="checkoutSection" class="space-y-4">
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-sm">
+          <div class="flex justify-between text-slate-600">
+            <span>Items Total:</span>
+            <span>₹<span id="billSubtotal">0</span></span>
+          </div>
+          <div class="flex justify-between text-emerald-600 font-medium">
+            <span>Total Bachat (Discount):</span>
+            <span>- ₹<span id="billSavings">0</span></span>
+          </div>
+          <div class="flex justify-between text-base font-bold text-slate-900 border-t pt-2">
+            <span>Grand Total:</span>
+            <span>₹<span id="billGrandTotal">0</span></span>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Customer Delivery Details</h3>
+          <input id="custName" type="text" placeholder="Aapka Poora Naam *" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <input id="custPhone" type="tel" placeholder="Mobile Number (WhatsApp) *" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <textarea id="custAddress" rows="2" placeholder="Poora Pata (Gaon/Mohalla, City, Pincode) *" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
+        </div>
+
+        <div class="space-y-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Payment Mode Chunein</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="cursor-pointer border rounded-xl p-2.5 flex items-center gap-2 text-xs font-semibold has-[:checked]:border-rose-600 has-[:checked]:bg-rose-50">
+              <input type="radio" name="payMode" value="UPI QR Payment" checked onchange="toggleUpiQrBox()" />
+              <span>UPI QR Scan (Online)</span>
+            </label>
+            <label class="cursor-pointer border rounded-xl p-2.5 flex items-center gap-2 text-xs font-semibold has-[:checked]:border-rose-600 has-[:checked]:bg-rose-50">
+              <input type="radio" name="payMode" value="Cash on Delivery (COD)" onchange="toggleUpiQrBox()" />
+              <span>Cash on Delivery</span>
+            </label>
+          </div>
+
+          <div id="dynamicUpiBox" class="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-center">
+            <p class="text-xs font-bold text-purple-900 mb-1">Scan & Pay ₹<span id="qrPayAmount">0</span></p>
+            <p class="text-[11px] text-purple-700 mb-3">PhonePe, Google Pay, Paytm se scan karein</p>
+            <div id="dynamicQrCanvas" class="inline-block bg-white p-2.5 rounded-xl shadow-sm border"></div>
+            <p class="text-[11px] font-medium text-slate-600 mt-2">UPI ID: <span id="displayUpiId" class="font-bold text-slate-900"></span></p>
+            <input id="upiRefInput" type="text" placeholder="Payment ke baad UTR / Transaction ID (Optional)" class="mt-2.5 w-full px-3 py-2 rounded-lg border border-purple-200 bg-white text-xs text-center" />
+          </div>
+        </div>
+
+        <button onclick="sendOrderOnWhatsApp()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/></svg>
+          WhatsApp par Order Bhejein
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OWNER EMAIL & PASSWORD LOGIN / CREATE ACCOUNT MODAL -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="authModalHeading" class="text-lg font-bold text-slate-900">Owner Login</h2>
+        <button onclick="closeModal('loginModal')" class="p-1 rounded-lg bg-slate-100 text-slate-600 text-xs">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-4 text-xs font-semibold">
+        <button id="tabLoginBtn" onclick="switchAuthMode('login')" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm">Login Karein</button>
+        <button id="tabSignupBtn" onclick="switchAuthMode('signup')" class="py-2 rounded-lg text-slate-600">Naya Account Banayein</button>
+      </div>
+
+      <p id="authSubText" class="text-xs text-slate-500 mb-3">Apne Email aur Password se admin panel kholein.</p>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Owner Email ID *</label>
+          <input id="ownerEmailInput" type="email" placeholder="owner@sacollection.com" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Password (Kam se kam 6 characters) *</label>
+          <input id="ownerPassInput" type="password" placeholder="••••••••" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        </div>
+
+        <p id="authErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200"></p>
+
+        <button id="authSubmitBtn" onclick="submitOwnerAuth()" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow">
+          Login Karein
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRODUCT ADD / EDIT MODAL -->
+  <div id="productEditorModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h2 id="editorModalTitle" class="text-lg font-bold text-slate-900">Product Edit Karein</h2>
+        <button onclick="closeModal('productEditorModal')" class="p-1.5 rounded-lg bg-slate-100 text-slate-600">✕</button>
+      </div>
+
+      <input type="hidden" id="editProdId" />
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Product ka Naam *</label>
+          <input id="editProdName" type="text" placeholder="Jaise: Designer Rayon Kurti Set" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Category</label>
+            <input id="editProdCat" type="text" placeholder="Women / Men / Kids" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Star Rating (1 to 5)</label>
+            <input id="editProdRating" type="number" step="0.1" min="1" max="5" value="4.8" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Original MRP (₹)</label>
+            <input id="editProdMrp" type="number" oninput="autoCalcDiscount()" placeholder="1499" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Selling Price (₹) *</label>
+            <input id="editProdPrice" type="number" oninput="autoCalcDiscount()" placeholder="899" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600">Discount %</label>
+            <input id="editProdDiscount" type="number" oninput="autoCalcPriceFromDiscount()" placeholder="40" class="w-full mt-1 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 font-bold text-emerald-800" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Available Sizes (Comma se alag karein)</label>
+          <input id="editProdSizes" type="text" value="S, M, L, XL, XXL" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600">Product Details / Fabric</label>
+          <textarea id="editProdDesc" rows="2" placeholder="Pure cotton fabric, comfortable fit..." class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300"></textarea>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-700">Product Photos (Multiple Upload / URL)</label>
+            <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">
+              + Gallery Se Photos Chunein
+              <input type="file" accept="image/*" multiple onchange="handleMultiImageUpload(event)" class="hidden" />
+            </label>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="newPhotoUrlInput" type="url" placeholder="Ya image link (URL) paste karein..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+            <button type="button" onclick="addPhotoUrlToEditor()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold">Add URL</button>
+          </div>
+
+          <div id="editorPhotosPreview" class="grid grid-cols-4 gap-2 pt-1"></div>
+        </div>
+
+        <button onclick="saveProductFromEditor()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">
+          Save Product
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORE SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3 text-sm">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h2 class="text-lg font-bold text-slate-900">Store & WhatsApp Settings</h2>
+        <button onclick="closeModal('settingsModal')" class="p-1.5 rounded-lg bg-slate-100">✕</button>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Dukaan ka Naam</label>
+        <input id="setStoreName" type="text" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600">WhatsApp Number (91 ke saath, bina + ke)</label>
+        <input id="setWhatsapp" type="text" placeholder="919876543210" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-slate-600">Merchant UPI ID (QR Payment ke liye)</label>
+        <input id="setUpiId" type="text" placeholder="sacollection@upi" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300" />
+      </div>
+      <button onclick="saveStoreSettings()" class="w-full py-3 rounded-xl bg-slate-900 text-white font-bold text-sm">
+        Settings Save Karein
+      </button>
+    </div>
+  </div>
+
+  <!-- SHOP QR POSTER MODAL -->
+  <div id="shopQrModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+      <h2 id="posterStoreTitle" class="text-xl font-bold text-rose-600">S.A.COLLECTION</h2>
+      <p class="text-xs text-slate-500 mt-1">Scan karke naye kapde dekhein aur WhatsApp par order karein</p>
+      <div id="shopPosterQr" class="inline-block bg-white p-3 rounded-2xl border-2 border-slate-200 my-4"></div>
+      <p class="text-[11px] text-slate-500 mb-4">Iska screenshot lekar dukaan ke counter par lagayein</p>
+      <button onclick="closeModal('shopQrModal')" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">Band Karein</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "sa_collection_store_v2";
+
+    const DEFAULT_DATA = {
+      settings: {
+        storeName: "S.A.COLLECTION",
+        whatsapp: "919876543210",
+        upiId: "sacollection@upi"
+      },
+      products: [
+        {
+          id: "p1",
+          name: "Festive Anarkali Kurti & Dupatta Set",
+          category: "Women",
+          mrp: 1899,
+          price: 1149,
+          discount: 39,
+          rating: 4.9,
+          sizes: ["S", "M", "L", "XL", "XXL"],
+          desc: "Premium soft rayon fabric with heavy embroidery work and matching dupatta.",
+          images: [
+            "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=600&q=80",
+            "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80"
+          ]
+        },
+        {
+          id: "p2",
+          name: "Men's Slim Fit Cotton Casual Shirt",
+          category: "Men",
+          mrp: 1299,
+          price: 749,
+          discount: 42,
+          rating: 4.7,
+          sizes: ["M", "L", "XL"],
+          desc: "100% breathable pure cotton casual shirt for daily & party wear.",
+          images: [
+            "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&q=80",
+            "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=600&q=80"
+          ]
+        },
+        {
+          id: "p3",
+          name: "Banarasi Silk Blend Party Saree",
+          category: "Ethnic",
+          mrp: 2999,
+          price: 1699,
+          discount: 43,
+          rating: 4.9,
+          sizes: ["Free Size"],
+          desc: "Rich zari border Banarasi silk saree with unstitched blouse piece.",
+          images: [
+            "https://images.unsplash.com/photo-1610030469668-8e9f641aaf27?auto=format&fit=crop&w=600&q=80"
+          ]
+        },
+        {
+          id: "p4",
+          name: "Urban Stretchable Denim Jeans",
+          category: "Men",
+          mrp: 1799,
+          price: 999,
+          discount: 44,
+          rating: 4.6,
+          sizes: ["30", "32", "34", "36"],
+          desc: "Comfortable stretchable mid-rise denim jeans with modern wash.",
+          images: [
+            "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=600&q=80"
+          ]
+        }
+      ]
+    };
+
+    let storeData = loadStoreData();
+    let cart = [];
+    let isOwnerLoggedIn = false;
+    let currentOwnerUser = null;
+    let authMode = "login";
+    let selectedCategory = "All";
+    let currentGalleryProduct = null;
+    let currentGalleryIndex = 0;
+    let selectedGallerySize = "";
+    let editorPhotos = [];
+
+    function loadStoreData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+
+    function persistStoreData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(storeData));
+      if (typeof window.saveToCloud === "function") {
+        window.saveToCloud(storeData);
+      }
+      applyStoreHeader();
+      renderCategories();
+      renderProducts();
+    }
+
+    window.applyExternalStoreData = function(newData) {
+      if (newData && newData.products && newData.settings) {
+        storeData = newData;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(storeData));
+        applyStoreHeader();
+        renderCategories();
+        renderProducts();
+      }
+    };
+
+    window.setOwnerAuthState = function(user) {
+      currentOwnerUser = user;
+      isOwnerLoggedIn = !!user;
+      if (isOwnerLoggedIn) {
+        document.getElementById("ownerToolbar").classList.remove("hidden");
+        document.getElementById("ownerBtnLabel").textContent = "Admin Active";
+        document.getElementById("loggedOwnerEmail").textContent = user.email || "Owner";
+      } else {
+        document.getElementById("ownerToolbar").classList.add("hidden");
+        document.getElementById("ownerBtnLabel").textContent = "Owner Login";
+        document.getElementById("loggedOwnerEmail").textContent = "";
+      }
+      renderProducts();
+    };
+
+    function applyStoreHeader() {
+      document.getElementById("headerStoreName").textContent = storeData.settings.storeName;
+      document.getElementById("posterStoreTitle").textContent = storeData.settings.storeName;
+      document.title = storeData.settings.storeName + " - Online Fashion Store";
+    }
+
+    function renderCategories() {
+      const cats = ["All", ...new Set(storeData.products.map(p => p.category).filter(Boolean))];
+      const container = document.getElementById("categoryTabs");
+      container.innerHTML = cats.map(cat => `
+        <button onclick="setCategory('${cat}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${selectedCategory === cat ? 'bg-rose-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+          ${cat}
+        </button>
+      `).join("");
+    }
+
+    function setCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const query = document.getElementById("searchInput").value.toLowerCase().trim();
+      const grid = document.getElementById("productGrid");
+
+      const filtered = storeData.products.filter(p => {
+        const matchCat = selectedCategory === "All" || p.category === selectedCategory;
+        const matchSearch = !query || p.name.toLowerCase().includes(query) || (p.desc && p.desc.toLowerCase().includes(query));
+        return matchCat && matchSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 text-sm">Koi product nahi mila.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => {
+        const mainImg = (p.images && p.images.length > 0) ? p.images[0] : "https://via.placeholder.com/400x400?text=No+Image";
+        const photoCount = p.images ? p.images.length : 1;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col">
+            <div onclick="openGallery('${p.id}')" class="relative aspect-[4/5] bg-slate-100 cursor-pointer overflow-hidden group">
+              <img src="${mainImg}" alt="${p.name}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+              ${p.discount > 0 ? `<span class="absolute top-2 left-2 bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow">${p.discount}% OFF</span>` : ''}
+              <span class="absolute top-2 right-2 bg-white/90 backdrop-blur text-slate-800 text-[11px] font-bold px-2 py-0.5 rounded-md shadow flex items-center gap-0.5">
+                ⭐ ${p.rating || '4.8'}
+              </span>
+              ${photoCount > 1 ? `<span class="absolute bottom-2 right-2 bg-black/65 text-white text-[10px] px-2 py-0.5 rounded-full">📷 ${photoCount} Photos</span>` : ''}
+            </div>
+
+            <div class="p-3 flex-1 flex flex-col justify-between">
+              <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${p.category}</p>
+                <h3 onclick="openGallery('${p.id}')" class="text-sm font-semibold text-slate-800 line-clamp-2 cursor-pointer hover:text-rose-600 mt-0.5">${p.name}</h3>
+                <div class="flex items-baseline gap-1.5 mt-1.5">
+                  <span class="text-base font-bold text-slate-900">₹${p.price}</span>
+                  ${p.mrp > p.price ? `<span class="text-xs text-slate-400 line-through">₹${p.mrp}</span>` : ''}
+                </div>
+              </div>
+
+              <div class="mt-3 space-y-1.5">
+                <button onclick="openGallery('${p.id}')" class="w-full py-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-semibold transition">
+                  Select Size & Order
+                </button>
+                ${isOwnerLoggedIn ? `
+                  <div class="grid grid-cols-2 gap-1.5 pt-1">
+                    <button onclick="openProductEditor('${p.id}')" class="py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold">✏️ Edit</button>
+                    <button onclick="deleteProduct('${p.id}')" class="py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">🗑️ Delete</button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openGallery(prodId) {
+      const prod = storeData.products.find(p => p.id === prodId);
+      if (!prod) return;
+      currentGalleryProduct = prod;
+      currentGalleryIndex = 0;
+      selectedGallerySize = (prod.sizes && prod.sizes.length > 0) ? prod.sizes[0] : "Free Size";
+
+      document.getElementById("galCategory").textContent = prod.category;
+      document.getElementById("galTitle").textContent = prod.name;
+      document.getElementById("galRating").textContent = `⭐ ${prod.rating || 4.8}`;
+      document.getElementById("galDesc").textContent = prod.desc || "";
+      document.getElementById("galPrice").textContent = prod.price;
+      document.getElementById("galMrp").textContent = prod.mrp;
+      document.getElementById("galDiscount").textContent = prod.discount > 0 ? `${prod.discount}% OFF` : "";
+
+      updateGalleryImage();
+      renderGallerySizes();
+
+      document.getElementById("galAddBtn").onclick = () => {
+        addToCart(prod.id, selectedGallerySize);
+        closeModal("galleryModal");
+      };
+
+      document.getElementById("galleryModal").classList.remove("hidden");
+    }
+
+    function updateGalleryImage() {
+      const imgs = (currentGalleryProduct.images && currentGalleryProduct.images.length) ? currentGalleryProduct.images : ["https://via.placeholder.com/400"];
+      document.getElementById("galleryMainImg").src = imgs[currentGalleryIndex];
+      document.getElementById("galleryThumbs").innerHTML = imgs.map((src, idx) => `
+        <img onclick="setGalleryIndex(${idx})" src="${src}" class="w-14 h-14 rounded-lg object-cover cursor-pointer border-2 ${idx === currentGalleryIndex ? 'border-rose-600' : 'border-transparent opacity-70'}" />
+      `).join("");
+    }
+
+    function setGalleryIndex(idx) {
+      currentGalleryIndex = idx;
+      updateGalleryImage();
+    }
+
+    function prevGalleryImg() {
+      const len = currentGalleryProduct.images.length;
+      currentGalleryIndex = (currentGalleryIndex - 1 + len) % len;
+      updateGalleryImage();
+    }
+
+    function nextGalleryImg() {
+      const len = currentGalleryProduct.images.length;
+      currentGalleryIndex = (currentGalleryIndex + 1) % len;
+      updateGalleryImage();
+    }
+
+    function renderGallerySizes() {
+      const sizes = currentGalleryProduct.sizes || ["Free Size"];
+      document.getElementById("galSizes").innerHTML = sizes.map(sz => `
+        <button onclick="selectSize('${sz}')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold border ${selectedGallerySize === sz ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 text-slate-700'}">
+          ${sz}
+        </button>
+      `).join("");
+    }
+
+    function selectSize(sz) {
+      selectedGallerySize = sz;
+      renderGallerySizes();
+    }
+
+    function addToCart(prodId, size) {
+      const prod = storeData.products.find(p => p.id === prodId);
+      if (!prod) return;
+      const key = `${prodId}_${size}`;
+      const existing = cart.find(item => item.key === key);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ key, prodId, name: prod.name, price: Number(prod.price), mrp: Number(prod.mrp || prod.price), size, qty: 1 });
+      }
+      updateCartUI();
+    }
+
+    function updateCartQty(key, delta) {
+      const idx = cart.findIndex(i => i.key === key);
+      if (idx === -1) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+      updateCartUI();
+      renderCartModal();
+    }
+
+    function updateCartUI() {
+      const totalItems = cart.reduce((sum, i) => sum + i.qty, 0);
+      const totalPrice = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+
+      document.getElementById("cartCountBadge").textContent = totalItems;
+      document.getElementById("floatItemCount").textContent = totalItems;
+      document.getElementById("floatTotalPrice").textContent = totalPrice;
+
+      const bar = document.getElementById("floatingCartBar");
+      if (totalItems > 0) bar.classList.remove("hidden");
+      else bar.classList.add("hidden");
+    }
+
+    function openCartModal() {
+      renderCartModal();
+      document.getElementById("cartModal").classList.remove("hidden");
+    }
+
+    function renderCartModal() {
+      const list = document.getElementById("cartItemsList");
+      const checkout = document.getElementById("checkoutSection");
+
+      if (cart.length === 0) {
+        list.innerHTML = `<p class="text-center py-8 text-sm text-slate-400">Aapka cart khali hai. Pehle kapde select karein.</p>`;
+        checkout.classList.add("hidden");
+        return;
+      }
+
+      checkout.classList.remove("hidden");
+      let subtotal = 0;
+      let mrpTotal = 0;
+
+      list.innerHTML = cart.map(item => {
+        subtotal += item.price * item.qty;
+        mrpTotal += item.mrp * item.qty;
+        return `
+          <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div>
+              <p class="text-xs font-bold text-slate-800">${item.name}</p>
+              <p class="text-[11px] text-slate-500">Size: <span class="font-semibold text-slate-700">${item.size}</span> • ₹${item.price}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="updateCartQty('${item.key}', -1)" class="w-7 h-7 rounded-lg bg-white border font-bold">-</button>
+              <span class="text-xs font-bold w-4 text-center">${item.qty}</span>
+              <button onclick="updateCartQty('${item.key}', 1)" class="w-7 h-7 rounded-lg bg-slate-900 text-white font-bold">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const savings = Math.max(0, mrpTotal - subtotal);
+      document.getElementById("billSubtotal").textContent = mrpTotal;
+      document.getElementById("billSavings").textContent = savings;
+      document.getElementById("billGrandTotal").textContent = subtotal;
+      document.getElementById("qrPayAmount").textContent = subtotal;
+      document.getElementById("displayUpiId").textContent = storeData.settings.upiId;
+
+      generateDynamicUpiQr(subtotal);
+    }
+
+    function toggleUpiQrBox() {
+      const mode = document.querySelector('input[name="payMode"]:checked').value;
+      const box = document.getElementById("dynamicUpiBox");
+      if (mode === "UPI QR Payment") box.classList.remove("hidden");
+      else box.classList.add("hidden");
+    }
+
+    function generateDynamicUpiQr(amount) {
+      const qrDiv = document.getElementById("dynamicQrCanvas");
+      qrDiv.innerHTML = "";
+      const upiId = encodeURIComponent(storeData.settings.upiId);
+      const name = encodeURIComponent(storeData.settings.storeName);
+      const upiLink = `upi://pay?pa=${upiId}&pn=${name}&am=${amount}&cu=INR`;
+      new QRCode(qrDiv, {
+        text: upiLink,
+        width: 150,
+        height: 150,
+        colorDark: "#0f172a",
+        colorLight: "#ffffff"
+      });
+    }
+
+    function sendOrderOnWhatsApp() {
+      const name = document.getElementById("custName").value.trim();
+      const phone = document.getElementById("custPhone").value.trim();
+      const address = document.getElementById("custAddress").value.trim();
+      const payMode = document.querySelector('input[name="payMode"]:checked').value;
+      const utr = document.getElementById("upiRefInput").value.trim();
+
+      if (!name || !phone || !address) {
+        alert("Kripya apna Naam, Mobile Number aur Poora Pata bharein.");
+        return;
+      }
+
+      const orderId = "SA-" + Math.floor(100000 + Math.random() * 900000);
+      let total = 0;
+      const itemsText = cart.map((item, idx) => {
+        const lineTotal = item.price * item.qty;
+        total += lineTotal;
+        return `${idx + 1}. *${item.name}* (Size: ${item.size}) x ${item.qty} = ₹${lineTotal}`;
+      }).join("\n");
+
+      const lines = [
+        `🛍️ *NEW ORDER - ${storeData.settings.storeName}*`,
+        `🆔 *Order ID:* ${orderId}`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `👤 *Customer:* ${name}`,
+        `📞 *Mobile:* ${phone}`,
+        `📍 *Address:* ${address}`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `👗 *Order Items:*`,
+        itemsText,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `💰 *Total Bill:* ₹${total}`,
+        `💳 *Payment Mode:* ${payMode}`
+      ];
+      if (utr) lines.push(`🧾 *UPI UTR/Ref:* ${utr}`);
+      lines.push("", "Kripya mera order confirm karein! 🙏");
+
+      const msg = lines.join("\n");
+      const waNum = storeData.settings.whatsapp.replace(/\D/g, "");
+      const waUrl = `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, "_blank");
+    }
+
+    function handleOwnerAuthClick() {
+      if (isOwnerLoggedIn) {
+        openProductEditor();
+      } else {
+        switchAuthMode("login");
+        document.getElementById("ownerEmailInput").value = "";
+        document.getElementById("ownerPassInput").value = "";
+        document.getElementById("authErrorMsg").classList.add("hidden");
+        document.getElementById("loginModal").classList.remove("hidden");
+      }
+    }
+
+    function switchAuthMode(mode) {
+      authMode = mode;
+      const errBox = document.getElementById("authErrorMsg");
+      errBox.classList.add("hidden");
+
+      const loginBtn = document.getElementById("tabLoginBtn");
+      const signupBtn = document.getElementById("tabSignupBtn");
+      const submitBtn = document.getElementById("authSubmitBtn");
+      const heading = document.getElementById("authModalHeading");
+      const sub = document.getElementById("authSubText");
+
+      if (mode === "login") {
+        loginBtn.className = "py-2 rounded-lg bg-white text-slate-900 shadow-sm";
+        signupBtn.className = "py-2 rounded-lg text-slate-600";
+        heading.textContent = "Owner Login";
+        sub.textContent = "Apne Email aur Password se admin panel kholein.";
+        submitBtn.textContent = "Login Karein";
+      } else {
+        signupBtn.className = "py-2 rounded-lg bg-white text-slate-900 shadow-sm";
+        loginBtn.className = "py-2 rounded-lg text-slate-600";
+        heading.textContent = "Naya Owner Account";
+        sub.textContent = "Apna khud ka Email aur Password create karein.";
+        submitBtn.textContent = "Account Create Karein";
+      }
+    }
+
+    async function submitOwnerAuth() {
+      const email = document.getElementById("ownerEmailInput").value.trim();
+      const pass = document.getElementById("ownerPassInput").value.trim();
+      const errBox = document.getElementById("authErrorMsg");
+      const submitBtn = document.getElementById("authSubmitBtn");
+
+      errBox.classList.add("hidden");
+
+      if (!email || pass.length < 6) {
+        errBox.textContent = "Sahi Email ID aur kam se kam 6 digit/letter ka Password daalein.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Please wait...";
+
+      try {
+        if (authMode === "login") {
+          await window.firebaseOwnerLogin(email, pass);
+        } else {
+          await window.firebaseOwnerSignup(email, pass);
+        }
+        closeModal("loginModal");
+      } catch (err) {
+        let friendly = err.message || "Authentication failed.";
+        if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
+          friendly = "Email ya Password galat hai. Agar account nahi bana hai toh 'Naya Account Banayein' tab chunein.";
+        } else if (err.code === "auth/email-already-in-use") {
+          friendly = "Ye Email pehle se registered hai. 'Login Karein' par click karke login karein.";
+        } else if (err.code === "auth/operation-not-allowed") {
+          friendly = "Firebase Console mein Authentication > Sign-in method > Email/Password ko Enable karein.";
+        }
+        errBox.textContent = friendly;
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = authMode === "login" ? "Login Karein" : "Account Create Karein";
+      }
+    }
+
+    async function logoutOwner() {
+      if (typeof window.firebaseOwnerLogout === "function") {
+        await window.firebaseOwnerLogout();
+      }
+    }
+
+    function openProductEditor(prodId = null) {
+      if (prodId) {
+        const p = storeData.products.find(item => item.id === prodId);
+        document.getElementById("editorModalTitle").textContent = "Product Edit Karein";
+        document.getElementById("editProdId").value = p.id;
+        document.getElementById("editProdName").value = p.name;
+        document.getElementById("editProdCat").value = p.category;
+        document.getElementById("editProdRating").value = p.rating || 4.8;
+        document.getElementById("editProdMrp").value = p.mrp;
+        document.getElementById("editProdPrice").value = p.price;
+        document.getElementById("editProdDiscount").value = p.discount || 0;
+        document.getElementById("editProdSizes").value = (p.sizes || []).join(", ");
+        document.getElementById("editProdDesc").value = p.desc || "";
+        editorPhotos = [...(p.images || [])];
+      } else {
+        document.getElementById("editorModalTitle").textContent = "Naya Product Add Karein";
+        document.getElementById("editProdId").value = "";
+        document.getElementById("editProdName").value = "";
+        document.getElementById("editProdCat").value = "Women";
+        document.getElementById("editProdRating").value = "4.8";
+        document.getElementById("editProdMrp").value = "";
+        document.getElementById("editProdPrice").value = "";
+        document.getElementById("editProdDiscount").value = "";
+        document.getElementById("editProdSizes").value = "S, M, L, XL, XXL";
+        document.getElementById("editProdDesc").value = "";
+        editorPhotos = [];
+      }
+      renderEditorPhotos();
+      document.getElementById("productEditorModal").classList.remove("hidden");
+    }
+
+    function autoCalcDiscount() {
+      const mrp = Number(document.getElementById("editProdMrp").value);
+      const price = Number(document.getElementById("editProdPrice").value);
+      if (mrp > 0 && price > 0 && mrp >= price) {
+        const disc = Math.round(((mrp - price) / mrp) * 100);
+        document.getElementById("editProdDiscount").value = disc;
+      }
+    }
+
+    function autoCalcPriceFromDiscount() {
+      const mrp = Number(document.getElementById("editProdMrp").value);
+      const disc = Number(document.getElementById("editProdDiscount").value);
+      if (mrp > 0 && disc >= 0 && disc <= 99) {
+        const price = Math.round(mrp - (mrp * disc / 100));
+        document.getElementById("editProdPrice").value = price;
+      }
+    }
+
+    function handleMultiImageUpload(event) {
+      const files = Array.from(event.target.files);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          compressImage(e.target.result, (compressedDataUrl) => {
+            editorPhotos.push(compressedDataUrl);
+            renderEditorPhotos();
+          });
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function compressImage(dataUrl, callback) {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        const maxW = 700;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        callback(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.src = dataUrl;
+    }
+
+    function addPhotoUrlToEditor() {
+      const urlInput = document.getElementById("newPhotoUrlInput");
+      const url = urlInput.value.trim();
+      if (url) {
+        editorPhotos.push(url);
+        urlInput.value = "";
+        renderEditorPhotos();
+      }
+    }
+
+    function setMainEditorPhoto(idx) {
+      const [chosen] = editorPhotos.splice(idx, 1);
+      editorPhotos.unshift(chosen);
+      renderEditorPhotos();
+    }
+
+    function removeEditorPhoto(idx) {
+      editorPhotos.splice(idx, 1);
+      renderEditorPhotos();
+    }
+
+    function renderEditorPhotos() {
+      const box = document.getElementById("editorPhotosPreview");
+      if (editorPhotos.length === 0) {
+        box.innerHTML = `<p class="col-span-full text-[11px] text-slate-400">Abhi koi photo nahi jodi gayi hai.</p>`;
+        return;
+      }
+      box.innerHTML = editorPhotos.map((src, idx) => `
+        <div class="relative group rounded-lg overflow-hidden border bg-white aspect-square">
+          <img src="${src}" class="w-full h-full object-cover" />
+          ${idx === 0 ? `<span class="absolute top-1 left-1 bg-emerald-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded">Cover</span>` : `<button type="button" onclick="setMainEditorPhoto(${idx})" class="absolute bottom-1 left-1 bg-black/70 text-white text-[9px] px-1.5 py-0.5 rounded">Make Cover</button>`}
+          <button type="button" onclick="removeEditorPhoto(${idx})" class="absolute top-1 right-1 bg-rose-600 text-white w-5 h-5 rounded-full text-[10px] font-bold">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function saveProductFromEditor() {
+      const id = document.getElementById("editProdId").value;
+      const name = document.getElementById("editProdName").value.trim();
+      const category = document.getElementById("editProdCat").value.trim() || "Fashion";
+      const rating = parseFloat(document.getElementById("editProdRating").value) || 4.8;
+      const mrp = Number(document.getElementById("editProdMrp").value) || 0;
+      const price = Number(document.getElementById("editProdPrice").value) || 0;
+      const discount = Number(document.getElementById("editProdDiscount").value) || 0;
+      const sizes = document.getElementById("editProdSizes").value.split(",").map(s => s.trim()).filter(Boolean);
+      const desc = document.getElementById("editProdDesc").value.trim();
+
+      if (!name || price <= 0) {
+        alert("Product ka naam aur selling price zaroori hai.");
+        return;
+      }
+
+      const productObj = {
+        id: id || ("p_" + Date.now()),
+        name,
+        category,
+        rating,
+        mrp: mrp || price,
+        price,
+        discount,
+        sizes: sizes.length ? sizes : ["Free Size"],
+        desc,
+        images: editorPhotos.length ? editorPhotos : ["https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=600&q=80"]
+      };
+
+      if (id) {
+        const idx = storeData.products.findIndex(p => p.id === id);
+        if (idx !== -1) storeData.products[idx] = productObj;
+      } else {
+        storeData.products.unshift(productObj);
+      }
+
+      persistStoreData();
+      closeModal("productEditorModal");
+    }
+
+    function deleteProduct(id) {
+      if (confirm("Kya aap is product ko delete karna chahte hain?")) {
+        storeData.products = storeData.products.filter(p => p.id !== id);
+        persistStoreData();
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById("setStoreName").value = storeData.settings.storeName;
+      document.getElementById("setWhatsapp").value = storeData.settings.whatsapp;
+      document.getElementById("setUpiId").value = storeData.settings.upiId;
+      document.getElementById("settingsModal").classList.remove("hidden");
+    }
+
+    function saveStoreSettings() {
+      storeData.settings.storeName = document.getElementById("setStoreName").value.trim() || "S.A.COLLECTION";
+      storeData.settings.whatsapp = document.getElementById("setWhatsapp").value.trim() || "919876543210";
+      storeData.settings.upiId = document.getElementById("setUpiId").value.trim() || "sacollection@upi";
+      persistStoreData();
+      closeModal("settingsModal");
+      alert("Store Settings save ho gayi hain!");
+    }
+
+    function openShopQRModal() {
+      const box = document.getElementById("shopPosterQr");
+      box.innerHTML = "";
+      new QRCode(box, {
+        text: window.location.href,
+        width: 180,
+        height: 180
+      });
+      document.getElementById("shopQrModal").classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    applyStoreHeader();
+    renderCategories();
+    renderProducts();
+  </script>
+</body>
+</html>
